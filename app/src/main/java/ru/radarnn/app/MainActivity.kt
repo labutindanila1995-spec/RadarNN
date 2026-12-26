@@ -16,6 +16,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -36,29 +37,32 @@ private val Panel = Color(0xFF1B2420)
 private val Accent = Color(0xFFC6A56B)
 private val TextMain = Color(0xFFF2EFE7)
 private val TextMuted = Color(0xFF9BA69E)
+private val Danger = Color(0xFFE05B55)
+private val Safe = Color(0xFF78B889)
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            RadarApp(this)
-        }
+        setContent { RadarApp(this) }
     }
 }
 
 @Composable
 fun RadarApp(context: Context) {
     var speed by remember { mutableIntStateOf(0) }
+    var speedLimit by remember { mutableIntStateOf(60) }
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
         )
     }
-
     var selectedTab by remember { mutableIntStateOf(0) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -71,11 +75,12 @@ fun RadarApp(context: Context) {
 
     LaunchedEffect(hasPermission) {
         if (hasPermission) {
-            startGps(context) { newSpeed ->
-                speed = newSpeed
-            }
+            startGps(context) { speed = it }
         }
     }
+
+    val isOverLimit = hasPermission && speed > speedLimit && speed > 0
+    val gaugeColor = if (isOverLimit) Danger else Accent
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -89,9 +94,7 @@ fun RadarApp(context: Context) {
         Scaffold(
             containerColor = Background,
             bottomBar = {
-                NavigationBar(
-                    containerColor = Panel
-                ) {
+                NavigationBar(containerColor = Panel) {
                     NavigationBarItem(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
@@ -118,7 +121,7 @@ fun RadarApp(context: Context) {
                     .fillMaxSize()
                     .background(Background)
                     .padding(padding)
-                    .padding(20.dp)
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {
                 Text(
                     "RADAR NN",
@@ -126,7 +129,6 @@ fun RadarApp(context: Context) {
                     fontSize = 25.sp,
                     fontWeight = FontWeight.Bold
                 )
-
                 Text(
                     "ПОМОЩНИК ВОДИТЕЛЯ",
                     color = TextMuted,
@@ -134,47 +136,117 @@ fun RadarApp(context: Context) {
                     letterSpacing = 2.sp
                 )
 
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(24.dp))
 
                 when (selectedTab) {
                     0 -> {
                         Text(
-                            "Текущая скорость",
+                            "КОНТРОЛЬ СКОРОСТИ",
                             color = TextMuted,
-                            fontSize = 15.sp
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp
                         )
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(18.dp))
 
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = Panel
-                            )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(245.dp),
+                            contentAlignment = Alignment.Center
                         ) {
+                            CircularProgressIndicator(
+                                progress = {
+                                    (speed / 160f).coerceIn(0f, 1f)
+                                },
+                                modifier = Modifier.size(220.dp),
+                                color = gaugeColor,
+                                trackColor = Panel,
+                                strokeWidth = 12.dp
+                            )
+
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 32.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
                                     if (hasPermission) "$speed" else "—",
                                     color = TextMain,
-                                    fontSize = 76.sp,
+                                    fontSize = 68.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     "КМ/Ч",
                                     color = Accent,
-                                    fontSize = 16.sp,
+                                    fontSize = 15.sp,
                                     letterSpacing = 3.sp
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "GPS SPEED",
+                                    color = TextMuted,
+                                    fontSize = 10.sp,
+                                    letterSpacing = 2.sp
                                 )
                             }
                         }
 
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(12.dp))
+
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Panel
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "РАЗРЕШЁННАЯ СКОРОСТЬ",
+                                        color = TextMuted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        "$speedLimit км/ч",
+                                        color = Accent,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                Slider(
+                                    value = speedLimit.toFloat(),
+                                    onValueChange = {
+                                        speedLimit = (it / 5).toInt() * 5
+                                    },
+                                    valueRange = 30f..130f,
+                                    steps = 19,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = Accent,
+                                        activeTrackColor = Accent,
+                                        inactiveTrackColor = Background
+                                    )
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("30 км/ч", color = TextMuted, fontSize = 11.sp)
+                                    Text("130 км/ч", color = TextMuted, fontSize = 11.sp)
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
 
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -183,26 +255,49 @@ fun RadarApp(context: Context) {
                                 containerColor = Panel
                             )
                         ) {
-                            Column(Modifier.padding(18.dp)) {
-                                Text(
-                                    "СОСТОЯНИЕ GPS",
-                                    color = Accent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .background(
+                                            if (isOverLimit) Danger else Safe,
+                                            CircleShape
+                                        )
                                 )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    if (hasPermission)
-                                        "Ожидание данных спутников"
-                                    else
-                                        "Необходимо разрешить доступ к геолокации",
-                                    color = TextMain,
-                                    fontSize = 14.sp
-                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        if (isOverLimit)
+                                            "ПРЕВЫШЕНИЕ ЛИМИТА"
+                                        else
+                                            "СКОРОСТНОЙ РЕЖИМ",
+                                        color = if (isOverLimit) Danger else Accent,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        when {
+                                            !hasPermission ->
+                                                "Разрешите доступ к GPS"
+                                            speed == 0 ->
+                                                "Ожидание данных GPS"
+                                            isOverLimit ->
+                                                "Скорость выше заданного лимита"
+                                            else ->
+                                                "Скорость в пределах заданного лимита"
+                                        },
+                                        color = TextMain,
+                                        fontSize = 13.sp
+                                    )
+                                }
                             }
                         }
 
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(14.dp))
 
                         Button(
                             onClick = {
@@ -220,10 +315,9 @@ fun RadarApp(context: Context) {
                             )
                         ) {
                             Text(
-                                if (hasPermission)
-                                    "GPS разрешён"
-                                else
-                                    "Включить GPS"
+                                if (hasPermission) "GPS РАЗРЕШЁН"
+                                else "ВКЛЮЧИТЬ GPS",
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -299,4 +393,3 @@ private fun startGps(
         onSpeedChanged(0)
     }
 }
-
