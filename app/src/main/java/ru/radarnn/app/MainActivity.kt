@@ -50,7 +50,19 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun RadarApp(context: Context) {
     var speed by remember { mutableIntStateOf(0) }
-    var speedLimit by remember { mutableIntStateOf(60) }
+    val preferences = remember {
+    context.getSharedPreferences("radar_settings", Context.MODE_PRIVATE)
+}
+
+var speedLimit by remember {
+    mutableIntStateOf(preferences.getInt("speed_limit", 60))
+}
+
+LaunchedEffect(speedLimit) {
+    preferences.edit()
+        .putInt("speed_limit", speedLimit)
+        .apply()
+}
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
