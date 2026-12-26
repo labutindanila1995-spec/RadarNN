@@ -1,6 +1,8 @@
 
 package ru.radarnn.app
-
+import android.media.AudioManager
+import android.media.ToneGenerator
+import androidx.compose.runtime.
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -63,6 +65,15 @@ LaunchedEffect(speedLimit) {
         .putInt("speed_limit", speedLimit)
         .apply()
 }
+var soundEnabled by remember {
+    mutableStateOf(preferences.getBoolean("sound_enabled", true))
+}
+
+LaunchedEffect(soundEnabled) {
+    preferences.edit()
+        .putBoolean("sound_enabled", soundEnabled)
+        .apply()
+}
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -93,7 +104,24 @@ LaunchedEffect(speedLimit) {
 
     val isOverLimit = hasPermission && speed > speedLimit && speed > 0
     val gaugeColor = if (isOverLimit) Danger else Accent
+val toneGenerator = remember {
+    ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70)
+}
 
+DisposableEffect(Unit) {
+    onDispose {
+        toneGenerator.release()
+    }
+}
+
+LaunchedEffect(isOverLimit, soundEnabled) {
+    if (isOverLimit && soundEnabled) {
+        toneGenerator.startTone(
+            ToneGenerator.TONE_PROP_BEEP,
+            250
+        )
+    }
+}
     MaterialTheme(
         colorScheme = darkColorScheme(
             background = Background,
@@ -358,6 +386,41 @@ LaunchedEffect(speedLimit) {
                         Spacer(Modifier.height(12.dp))
                         Text(
                             "Настройки приложения появятся в следующих обновлениях.",
+                            Spacer(Modifier.height(24.dp))
+
+Card(
+    modifier = Modifier.fillMaxWidth(),
+    colors = CardDefaults.cardColors(
+        containerColor = Panel
+    ),
+    shape = RoundedCornerShape(18.dp)
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(18.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text(
+                "Звуковое предупреждение",
+                color = TextMain,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                if (soundEnabled) "Включено" else "Отключено",
+                color = TextMuted,
+                fontSize = 12.sp
+            )
+        }
+
+        Switch(
+            checked = soundEnabled,
+            onCheckedChange = { soundEnabled = it }
+        )
+    }
+}
                             color = TextMuted
                         )
                     }
